@@ -1,0 +1,187 @@
+﻿<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<!--------------------------------------------------------------------------->  
+<!--                           INTRODUCTION                                
+
+ The Code Project article submission template (HTML version)
+
+Using this template will help us post your article sooner. To use, just 
+follow the 3 easy steps below:
+ 
+     1. Fill in the article description details
+     2. Add links to your images and downloads
+     3. Include the main article text
+
+That's all there is to it! All formatting will be done by our submission
+scripts and style sheets. 
+
+-->  
+<!--------------------------------------------------------------------------->  
+<!--                        IGNORE THIS SECTION                            -->
+<html>
+<head>
+<title>The Code Project</title>
+<Style>
+BODY, P, TD { font-family: Verdana, Arial, Helvetica, sans-serif; font-size: 10pt }
+H2,H3,H4,H5 { color: #ff9900; font-weight: bold; }
+H2 { font-size: 13pt; }
+H3 { font-size: 12pt; }
+H4 { font-size: 10pt; color: black; }
+PRE { BACKGROUND-COLOR: #FBEDBB; FONT-FAMILY: "Courier New", Courier, mono; WHITE-SPACE: pre; }
+CODE { COLOR: #990000; FONT-FAMILY: "Courier New", Courier, mono; }
+</style>
+<link rel="stylesheet" type="text/css" href="http://www.codeproject.com/App_Themes/NetCommunity/CodeProject.css">
+</head>
+<body bgcolor="#FFFFFF" color=#000000>
+<!--------------------------------------------------------------------------->  
+
+
+<!-------------------------------     STEP 1      --------------------------->
+<!--  Fill in the details (CodeProject will reformat this section for you) -->
+
+<pre>
+Title:       Generating private member accessors
+Author:      kornman00
+Email:       kornman00@gmail.com
+Language:    C# 3.0
+Platform:    .NET
+Technology:  .NET3.5, LINQ, expression, codegen
+Level:       Intermediate
+Description: Using LINQ Expressions to generate private member (field/property) accessors (get/set)
+Section      Algorithms &amp; Recipes
+SubSection   General
+License:     <a href="http://www.codeproject.com/info/licenses.aspx">CPOL</a>
+</pre>
+
+<!-------------------------------     STEP 2      --------------------------->
+<!--  Include download and sample image information.                       --> 
+
+<ul class=download>
+<li><a href="LinqExpressionAccessorsSrc.zip">Download source - 2 Kb</a></li>
+</ul>
+
+<p>
+<img src="LinqExpressionAccessors.png" alt="Sample Image - maximum width is 600 pixels"></p>
+
+
+<!-------------------------------     STEP 3      --------------------------->
+
+<!--  Add the article text. Please use simple formatting (<h2>, <p> etc)   -->
+
+<h2>Introduction</h2>
+
+<p>(Ignore the image until you read the &quot;Background&quot;)</p>
+<p>Sometimes, in order to complete a task, you need to access (i.e., get and/or 
+set) member data which is outside your field of view (e.g., &quot;private&quot;). 99% of 
+the time, you should never be accessing non-public data, and instead should be 
+thinking why you need to do such and what other mechanisms are available which 
+don&#39;t break encapsulation. For the other 1% of the time, you can use the tricks 
+developed in this article to use Linq Expressions to both get and set non-public 
+members. I&#39;ve developed solutions for both Reference and Value-Types, and the 
+member data could be field or properties of a type.</p>
+
+<h2>Background</h2>
+
+<p>A while ago, I started work on some code which deals heavily with <code>Guid</code> 
+values. .NET&#39;s provided <code>Guid</code> was a great starting point but had some limitations 
+which I didn&#39;t care so much for. First, once a <code>Guid</code> is created you have no easy 
+access to individual parts of the <code>Guid</code> (e.g., Data1). Second, the only way to 
+introspect the actual <code>Guid</code> value is to either use ToString or 
+<code>ToByteArray</code>. Neither of which were appealing as they allocated new data when it 
+wasn&#39;t actually needed, and required additional (ie, wrapper) code.</p>
+<p>Why is this a limitation? For my own .NET libraries, I have implementations 
+of <code>BinaryReader</code> and Writer which respect the endian format of the underlying 
+stream (Note: I use explicit binary serialization since the stream data need to 
+interop well with C++ code). Part of my usage of Guid values in one part of a 
+library required binary serialization (to and from a stream) of the <code>Guid</code>. 
+Reading Guids isn&#39;t so much of a problem, the Guid&#39;s constructor provides 
+multiple overloads for defining each DataX field. However, in order to write a 
+Guid, I&#39;d have to call <code>ToByteArray</code>...which would create a new <code>byte[]</code> every time. 
+Not very appealing, especially if there are multiple points in a binary stream 
+which contain Guids. It wouldn&#39;t be so bad if <code>ToByteArray</code> had an overload which 
+accepted an existing <code>byte[]</code> and index to copy the values to, but it doesn&#39;t. 
+:sad face:</p>
+<p>So I started browsing the internet for solutions. Initially it was for 
+solutions that didn&#39;t call for a re-write of <code>System.Guid</code>. Preliminary searches 
+(specific to Guid) didn&#39;t return anything useful. Looking at Microsoft&#39;s 
+shared-source for .NET 2.0 made me realize that I didn&#39;t want to re-implement 
+the wheel, so I searched for simple ways of accessing private data. Most hits 
+were Reflection and ILCodegen related (barf), but eventually I stumbled upon
+<a href="http://rogeralsing.com/2008/02/26/linq-expressions-access-private-fields/">
+this Roger Alsing blog entry</a> which uses Linq Expressions instead. His blog 
+entry is the main inspiration of the code developed hereinafter.</p>
+
+<h2>Using the code </h2>
+<p>The source code for this article uses Microsoft&#39;s Code Contracts for pre- and 
+post-condition annotation. I also included an excerpt from a unit test (via, 
+Visual Studio&#39;s framework) that demonstrates this utility code (using Guid!).</p>
+
+<p>For &#39;getting&#39; fields or properties, there is one method (with two overloads) for generating 
+<code>Func&lt;&gt;</code> instances which provide the needed access: <code>GenerateMemberGetter</code>. One overload allows you to provide the parent type as a generic parameter, while the other allows you to provide a  
+<code>Type</code> as a parameter. Both overloads require a string of the name of the member. 
+For the latter overload, the genereted <code>Func&lt;&gt;</code> takes an object as its parameter 
+intead of a type-safe parameter.</p>
+<p>For &#39;setting&#39; fields or properties, there are two methods (one with two 
+overloads) for generating two explicit delegate types for providing the needed 
+access: <code>GenerateValueTypeMemberSetter</code> and <code>GenerateReferenceTypeMemberSetter</code> (the 
+latter having overloads in the same manner as the Getter from earlier).</p>
+<p>Since value-types are passed by value, calling a method which sets a member 
+of that type won&#39;t actually reflect on the instance you passed. So we have to 
+use the <code>ValueTypeMemberSetterDelegate</code> delegate which takes the &quot;this&quot; parameter 
+by reference. The code below should illustrate this.</p>
+
+<pre lang="C#">
+static readonly byte[] kSrcData = new byte[] { // "FD6FF4D2-70F4-4333-BFA3-1EBC0866368F"
+	0xD2, 0xF4, 0x6F, 0xFD, //0xFD6FF4D2, 
+	0xF4, 0x70,             //0x70F4, 
+	0x33, 0x43,             //0x4333, 
+	0xBF, 0xA3, 0x1E, 0xBC, 0x08, 0x66, 0x36, 0x8F
+};
+static readonly Guid kSrcValue = new Guid(kSrcData);
+
+// After modifications, D2 should now be D3
+static readonly byte[] kTargetData = new byte[] { // "FD6FF4D3-70F4-4333-BFA3-1EBC0866368F"
+	0xD3, 0xF4, 0x6F, 0xFD, //0xFD6FF4D3, 
+	0xF4, 0x70,             //0x70F4, 
+	0x33, 0x43,             //0x4333, 
+	0xBF, 0xA3, 0x1E, 0xBC, 0x08, 0x66, 0x36, 0x8F
+};
+static readonly Guid kTargetValue = new Guid(kTargetData);
+
+
+// Generate accessors for Data1 of Guid (internally defined as "int _a")
+var kGetData1 = Util.GenerateMemberGetter&lt;Guid, int&gt;("_a");
+var kSetData1 = Util.GenerateValueTypeMemberSetter&lt;Guid, int&gt;("_a");
+
+Guid test_value = kSrcValue;
+
+// Increment the Data1 part of the Guid by one
+int new_data1 = kGetData1(test_value) + 1;
+// Update test_value with the new Data1 value
+kSetData1(ref test_value, new_data1);
+
+Console.WriteLine("before member access:\t{0}", kSrcValue.ToString().ToUpper());
+// before member access:    FD6FF4D2-70F4-4333-BFA3-1EBC0866368F
+// this char will change           ^
+Console.WriteLine("after member access:\t{0}", test_value.ToString().ToUpper());
+// after member access:     FD6FF4D3-70F4-4333-BFA3-1EBC0866368F
+// this char changed               ^
+
+// After our member setter, test_value should compare exactly to kTargetValue
+Assert.IsTrue( kTargetValue.CompareTo(test_value) == 0 );</pre>
+
+<h2>Conclusion</h2>
+
+<p>This is my first article, so please go easy on me :p. The only 
+other time I&#39;ve found this recipe useful was for setting <code>BinaryReader</code>&#39;s 
+BaseStream to null (<code>BinaryWriter</code> allows access to it&#39;s <code>BaseStream</code>, via its 
+<code>OutStream</code> member). However, who knows what situations other people on the 
+interwebs may find themselves in!</p>
+
+<h2>History</h2>
+
+<p>2011 Sep 16 - Initial article creation</p>
+
+<!-------------------------------    That's it!   --------------------------->
+</body>
+
+</html>

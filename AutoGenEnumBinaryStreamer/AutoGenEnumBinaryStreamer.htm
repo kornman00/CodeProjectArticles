@@ -1,0 +1,272 @@
+﻿<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<!--------------------------------------------------------------------------->  
+<!--                           INTRODUCTION                                
+
+ The Code Project article submission template (HTML version)
+
+Using this template will help us post your article sooner. To use, just 
+follow the 3 easy steps below:
+ 
+     1. Fill in the article description details
+     2. Add links to your images and downloads
+     3. Include the main article text
+
+That's all there is to it! All formatting will be done by our submission
+scripts and style sheets. 
+
+-->  
+<!--------------------------------------------------------------------------->  
+<!--                        IGNORE THIS SECTION                            -->
+<html>
+<head>
+<title>The Code Project</title>
+<Style>
+BODY, P, TD { font-family: Verdana, Arial, Helvetica, sans-serif; font-size: 10pt }
+H2,H3,H4,H5 { color: #ff9900; font-weight: bold; }
+H2 { font-size: 13pt; }
+H3 { font-size: 12pt; }
+H4 { font-size: 10pt; color: black; }
+PRE { BACKGROUND-COLOR: #FBEDBB; FONT-FAMILY: "Courier New", Courier, mono; WHITE-SPACE: pre; }
+CODE { COLOR: #990000; FONT-FAMILY: "Courier New", Courier, mono; }
+</style>
+<link rel="stylesheet" type="text/css" href="http://www.codeproject.com/App_Themes/NetCommunity/CodeProject.css">
+</head>
+<body bgcolor="#FFFFFF" color=#000000>
+<!--------------------------------------------------------------------------->  
+
+
+<!-------------------------------     STEP 1      --------------------------->
+<!--  Fill in the details (CodeProject will reformat this section for you) -->
+
+<pre>
+Title:       Enum Streaming Code Auto-Gen (Binary)
+Author:      kornman00
+Email:       kornman00@gmail.com
+Language:    C# 3.0
+Platform:    .NET
+Technology:  .NET3.5, LINQ, expression, codegen
+Level:       Intermediate
+Description: Using LINQ Expression trees to auto generate binary streaming methods for Enums
+Section      Algorithms &amp; Recipes
+SubSection   General
+License:     <a href="http://www.codeproject.com/info/licenses.aspx">CPOL</a>
+</pre>
+
+<!-------------------------------     STEP 2      --------------------------->
+<!--  Include download and sample image information.                       --> 
+
+<ul class=download>
+<li><a href="AutoGenEnumBinaryStreamerSrc.zip">Download source - XXX Kb</a></li>
+</ul>
+
+<!-------------------------------     STEP 3      --------------------------->
+
+<!--  Add the article text. Please use simple formatting (<h2>, <p> etc)   -->
+
+<h2>Contents</h2>
+
+<ol>
+	<li><a href="#Introduction">Introduction</a></li>
+	<li><a href="#Background">Background</a></li>
+	<li><a href="#Using_the_code">Using the code</a></li>
+	<li><a href="#Behind_the_code">Behind the code</a></li>
+	<li><a href="#Conclusion">Conclusion</a></li>
+	<li><a href="#References">References</a></li>
+	<li><a href="#History">History</a></li>
+</ol>
+
+<p></p>
+
+<h2><a name="Introduction"></a>Introduction</h2>
+
+<p>Do you explicitly deal with binary streams (using <code>BinaryReader\Writer</code>)? Do you 
+also deal with Enum data within those streams? Then chances are you will want 
+to read this article. I will be covering a problem I had to solve for 
+auto-generating code to stream Enum values to\from a binary stream (it hides 
+casting and such). The solution 
+I came up with allows me to specify the Enum&#39;s size within the stream, even if 
+that size is different from the Enum&#39;s implementation. For example, the 
+<code>System.TypeCode</code> Enum is implemented with an <code>int</code> as it&#39;s underlying type. 
+However, with this system I can tell the code generator to treat the value it 
+streams to\from a source as a <code>byte</code> instead of an <code>int</code>.</p>
+
+<h2><a name="Background"></a>Background</h2>
+
+<p>Not too long ago, I was porting some code from a C++/clr project to C#. The 
+project deals with object-code and PE-related files so it was originally more 
+beneficial to implement some of it in C++/clr (since I had direct access to code 
+definitions, e.g. <code>IMAGE_SYMBOL</code>). Part of the original C++ code was a template&#39;d 
+function I wrote for streaming Enum values:</p>
+
+<pre lang="CPP">
+template&lt;typename TEnum&gt; 
+TEnum /*EndianReader_*/StreamEnumUInt8(KSoft::IO::EndianReader^ s)
+{
+	return cli::safe_cast&lt;TEnum&gt;( s-&gt;ReadByte() );
+}
+template&lt;typename TEnum&gt; 
+void /*EndianWriter_*/StreamEnumUInt8(KSoft::IO::EndianWriter^ s, TEnum value)
+{
+	s-&gt;Write(cli::safe_cast&lt;byte&gt;( value ));
+}
+</pre>
+
+<p>and so on for the various integer types. Note: <code>EndianReader\Writer</code> are 
+specialized implementations of <code>BinaryReader\Writer</code> that support reading from 
+streams in different endian byte orders other than the host system&#39;s endian 
+format.</p>
+<p>As we all know C# doesn&#39;t support templates (I&#39;m with the party who dislikes 
+this fact, sorry), so this solution wasn&#39;t going to just port over with a few 
+changes. Having just recently finished 
+<a href="http://www.codeproject.com/KB/recipes/LinqExpressionAccessors.aspx">my first article here</a> at CodeProject 
+which covers auto-generating code for accessing private members, I put my 
+Linq.Expressions hat back on and started thinking out I could solve this problem 
+using Expression trees.</p>
+<p>At first, I was wanting to just have a generic class where I provide an Enum 
+type as a generic parameter, and have it automatically figure out the integer 
+type to use when streaming to\from a source based on the Enum&#39;s UnderlyingType. 
+However, I saw this as not only more trouble than I thought worth, but it also meant that the generic class would rely 
+entirely on the Enum&#39;s type definition. Not very friendly for future changes, or 
+code which you don&#39;t have the source to, or in the strange cases where the 
+Enum is stored in different sizes in different locations.</p>
+<p>So I came up with the generic class: <code>EnumBinaryStreamer&lt;TEnum, TStreamType&gt;</code>. 
+<code>TEnum</code> is obviously the parameter for the Enum type, and <code>TStreamType</code> is the 
+integer-based type (e.g., uint\System.UInt32) which will be used when streaming 
+the <code>TEnum</code> value to\from a binary source.</p>
+
+<h2><a name="Using_the_code"></a>Using the code</h2>
+
+<p>There are two ways to use the system: via the full type name (or an alias) or 
+via an interface instance. The <code>EnumBinaryStreamer</code> class\instances expose 
+three public methods, Read (two overloads) and Write, which is all anyone really cares about (unless you&#39;re curious about the internals).</p>
+<p>I create and name an alias in the following way:</p>
+
+<pre lang="CS">using TypeCodeStreamer8 = EnumBinaryStreamer&lt;System.TypeCode, byte&gt;;
+using TypeCodeStreamer32 = EnumBinaryStreamer&lt;System.TypeCode, int&gt;;
+using TypeCodeStreamer64 = EnumBinaryStreamer&lt;System.TypeCode, long&gt;;</pre>
+
+<p>You can use the system with an interface instance:</p>
+
+<pre lang="CS">var streamer_instance = EnumBinaryStreamer&lt;System.TypeCode, int&gt;.Instance;
+// or
+var streamer_instance = TypeCodeStreamer32.Instance;
+
+// NOTE: streamer_instance's type is IEnumBinaryStreamer&lt;TEnum, TStreamType&gt;</pre>
+
+<p>Okay, so we have a way to access the system&#39;s interface. How do we now use them? 
+The following is taken from EnumStreamerTest.cs (see the article&#39;s source 
+files):</p>
+
+<pre lang="CS">using (var ms = new System.IO.MemoryStream())
+using (var br = new BinaryReader(ms))
+using (var bw = new BinaryWriter(ms))
+{
+	const System.TypeCode kExpectedValue = System.TypeCode.String;
+	var value = kExpectedValue;
+
+	// Using an alias to write an enum value to the BinaryWriter object 'bw'
+	TypeCodeStreamer32.Write(bw, value); // -- Usage Example --
+	ms.Position = 0;
+	// Using an alias to read an enum value from the BinaryReader object 'br'
+	TypeCodeStreamer32.Read(br, out value); // -- Usage Example --
+
+	Assert.IsTrue(value == kExpectedValue);
+
+	//////////////////////////////////////////////////////////////////////////
+	// Test the instance interface
+	var streamer_instance = TypeCodeStreamer32.Instance;
+	ms.Position = 0;
+
+	// Using an interface instance to write an enum value to the BinaryWriter object 'bw'
+	streamer_instance.Write(bw, value); // -- Usage Example --
+	ms.Position = 0;
+	// Using an interface instance to read an enum value from the BinaryReader object 'br'
+	streamer_instance.Read(br, out value); // -- Usage Example --
+
+	Assert.IsTrue(value == kExpectedValue);
+}</pre>
+
+<p>All you need is a <code>BinaryReader\Writer</code> object and an Enum value 
+and you&#39;re pretty much set to use the system! All the nitty gritty is checked 
+and handled by the system&#39;s code. Note: I use
+<a href="http://research.microsoft.com/en-us/projects/contracts/">CodeContracts</a> 
+for sanity checks. If you can&#39;t use CodeContracts (Mono.NET?) in your code, then 
+you&#39;ll have some extra work ahead of you (you&#39;ll have to re-write the parameter 
+validation).</p>
+<p>NOTE: Internally (in EnumBinaryStreamerBase&#39;s <code>InitializeMethodDictionaries</code> 
+method) I reference Omer Mor&#39;s <code>EnumComparer</code> class, but it isn&#39;t needed for the 
+code to work. You should just need to remove the EnumComparer.Instance argument 
+passed to the Dictionary ctor in the InitializeMethodDictionaries method where 
+it&#39;s used.</p>
+
+<h2><a name="Behind_the_code"></a>Behind the code</h2>
+
+<p>The system is made up of four classes (<code>EnumUtils, EnumBinaryStreamerBase, 
+EnumBinaryStreamerBase.StreamType, EnumBinaryStreamer</code>) and one interface 
+(<code>IEnumBinaryStreamer</code>).</p>
+
+<p><code>EnumUtils</code> houses some utilities related to the underlying implementation of 
+Enum types and the various supported underlying integer types. Code found here along 
+with its comments should be self explanatory.</p>
+
+<p><code>EnumBinaryStreamerBase</code> and its internal <code>StreamType</code> class handle the grunt 
+work of building the <code>MethodInfo</code> references to the various <code>BinaryReader\Writer</code> methods that 
+stream integer data. The MethodInfo is needed in the code generation process. I defined it as a separate class from <code>EnumBinaryStreamer&lt;TEnum, TStreamType&gt;</code> 
+so there wouldn't be an instance of the static MethodInfo dictionaries and such for 
+<em>every</em> 
+implementation of <code>EnumBinaryStreamer</code>. Since it is a generic 
+class, each <code>TEnum</code> causes a new implementation to be allocated and initialized so 
+in the end it would have just been repeated processing and memory.</p>
+
+<p><code>EnumBinaryStreamer&lt;TEnum, TStreamType&gt;</code> is where all the 
+sanity checking and code generation is performed. See the cctor (static ctor) 
+for the validation checks for the type parameters. See <code>GenerateReadMethod</code> and <code>GenerateWriteMethod</code> for the 
+code generation logic and documentation. <code>EnumBinaryStreamer</code> 
+explicitly implements the <code>IEnumBinaryStreamer</code> interface so you can 
+use an instance to access the Read\Write methods (in case type names or aliases 
+start to become too long for pretty code).</p>
+
+<h2><a name="Conclusion"></a>Conclusion/Closing Thoughts</h2>
+
+<p>I realize I didn&#39;t dive too much into the backing Linq.Expressions code in 
+this article. This is intentional. I believe the logic behind the code 
+generation can be understood by reading the code along with the supporting comments. I 
+tried <a href="http://www.codeproject.com/Messages/4040267/Re-More-information.aspx">
+explaining the Linq.Expression details in depth</a>  for my previous article. 
+When it came time to write this article I really didn&#39;t want to regurgitate what 
+I believe to be simple Expressions code.</p>
+<p>Does this make me a bad article author? I hope not. A lazy one? Probably. I realize that someone 
+with very little understanding of .NET Reflection would probably struggle with 
+the internals of this code. However, that is why I labeled this article as &quot;intermediate&quot;. As for the 
+Linq.Expression code, all you really need to <a href="http://msdn.microsoft.com/en-us/library/system.linq.expressions.aspx">
+refer to MSDN</a>. With all of that, along with my comments, understanding the 
+implementation 
+code shouldn&#39;t be a problem. If, however, anyone has issues please don&#39;t 
+hesitate to leave a message and I&#39;ll try to give you a respectable answer :p!</p>
+
+<h2><a name="References"></a>References</h2>
+
+<ul>
+	<li>
+	<a href="http://www.codeproject.com/KB/recipes/LinqExpressionAccessors.aspx">
+	Generating Private Member Accessors</a></li>
+	<li>
+	<a href="http://www.codeproject.com/KB/cs/EnumComparer.aspx">Accelerating 
+	Enum-Based Dictionaries with Generic EnumComparer</a>  - by Omer Mor</li>
+	<li>
+	<a href="http://research.microsoft.com/en-us/projects/contracts/">
+	CodeContracts</a> - Microsoft</li>
+	<li>
+	<a href="http://msdn.microsoft.com/en-us/library/system.linq.expressions.aspx">
+	System.Linq.Expressions</a> - MSDN</li>
+</ul>
+
+<h2><a name="History"></a>History</h2>
+
+<ul>
+	<li>2011 Nov 1 - Initial article creation</li>
+</ul>
+
+<!-------------------------------    That's it!   --------------------------->
+</body>
+</html>
