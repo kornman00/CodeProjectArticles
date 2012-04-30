@@ -1,0 +1,178 @@
+﻿<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<!--------------------------------------------------------------------------->  
+<!--                           INTRODUCTION                                
+
+ The Code Project article submission template (HTML version)
+
+Using this template will help us post your article sooner. To use, just 
+follow the 3 easy steps below:
+ 
+     1. Fill in the article description details
+     2. Add links to your images and downloads
+     3. Include the main article text
+
+That's all there is to it! All formatting will be done by our submission
+scripts and style sheets. 
+
+-->  
+<!--------------------------------------------------------------------------->  
+<!--                        IGNORE THIS SECTION                            -->
+<html>
+<head>
+<title>The Code Project</title>
+<Style>
+BODY, P, TD { font-family: Verdana, Arial, Helvetica, sans-serif; font-size: 10pt }
+H2,H3,H4,H5 { color: #ff9900; font-weight: bold; }
+H2 { font-size: 13pt; }
+H3 { font-size: 12pt; }
+H4 { font-size: 10pt; color: black; }
+PRE { BACKGROUND-COLOR: #FBEDBB; FONT-FAMILY: "Courier New", Courier, mono; WHITE-SPACE: pre; }
+CODE { COLOR: #990000; FONT-FAMILY: "Courier New", Courier, mono; }
+</style>
+<link rel="stylesheet" type="text/css" href="http://www.codeproject.com/App_Themes/NetCommunity/CodeProject.css">
+</head>
+<body bgcolor="#FFFFFF" color=#000000>
+<!--------------------------------------------------------------------------->  
+
+
+<!-------------------------------     STEP 1      --------------------------->
+<!--  Fill in the details (CodeProject will reformat this section for you) -->
+
+<pre>
+Title:       Enter Article Title Here
+Author:      kornman00
+Email:       kornman00@gmail.com
+Language:    C++, C#
+Platform:    Win32, Win64
+Technology:  Win32, Win64, Visual-Studio, Linker, .NET, C++
+Level:       Intermediate
+Description: Understanding Linker .MAP files and using .NET to parse them
+Section      Debug Tips
+SubSection   General
+License:     <a href="http://www.codeproject.com/info/licenses.aspx">CPOL</a>
+</pre>
+
+<!-------------------------------     STEP 2      --------------------------->
+<!--  Include download and sample image information.                       --> 
+
+<ul class=download>
+<li><a href="Article_demo.zip">Download demo project - XXX Kb </a></li>
+<li><a href="Article_src.zip">Download source - XXX Kb</a></li>
+</ul>
+
+<p><img src="Article.gif" alt="Sample Image - maximum width is 600 pixels" width=400 height=200></p>
+
+
+<!-------------------------------     STEP 3      --------------------------->
+
+<!--  Add the article text. Please use simple formatting (<h2>, <p> etc)   -->
+<h2 id="Contents">Contents</h2>
+
+<ol>
+	<li><a href="#Introduction">Introduction</a></li>
+	<li><a href="#Background">Background</a></li>
+	<li><a href="#FileFormat">.MAP File Format</a></li>
+	<li><a href="#Behind_the_code">Behind the code</a></li>
+	<li><a href="#Using_the_code">Using the code</a></li>
+	<li><a href="#Conclusion">Conclusion</a></li>
+	<li><a href="#References">References</a></li>
+	<li><a href="#History">History</a></li>
+</ol>
+
+
+<h2 id="Introduction">Introduction</h2>
+
+<p>The Visual C++ linker (link.exe) supports the generation of a file which maps symbols to addresss (plus 
+various other useful tidbits surrounding symbols) for the generated EXE/DLL. Our fellow CodeProject minion
+<a href="http://www.codeproject.com/Articles/3472/Finding-crash-information-using-the-MAP-file">Wouter 
+Dhondt once wrote about</a> these .MAP files back in 2003 and how you can use them for debugging at 
+runtime. While there are some really powerful, but advance, frameworks like
+<a href="http://msdn.microsoft.com/en-us/library/x93ctkx8.aspx">the DIA SDK</a> which use .PDB files, .MAP 
+files are plain text and are human-readible (and thus parsable!). This article documents the structure of 
+present day VC++ .MAP files and a .NET class I wrote for parsing these files.</p>
+
+
+<h2 id="Background">Background</h2>
+
+<p>Sometime in the previous decade I was drawn into working with .MAP files. A popular PC game&#39;s editing 
+kit had support for dumping an &#39;estimated&#39; stack trace, in the event of an exception, and it used parsed 
+.MAP files to accomplish this. However, said editor didn&#39;t come with any source .MAP files (ignoring the fact 
+that it is an Microsoft game, .MAP files contain a wealth of information on an EXE, which malcious users 
+could use to their advantage). So I was left to create them myself with VC++ via the linker option: 
+<a href="http://msdn.microsoft.com/en-us/library/k7xkk3e2%28v=vs.90%29.aspx">/MAP (Generate Mapfile)</a>.</p>
+<p>Unsurprisingly, the format isn&#39;t actually that well documented (go ahead and try Googling for an 
+exhaustive breakdown, maybe I just have bad Google-foo). I&#39;ve reversed engineered link.exe for VS2008 and 
+VS2010 to try and uncover as many details and their meanings as I can, but there are some things which I 
+have yet to encounter in practice or production when playing with .MAP generation. So before I get into 
+talking about the .NET class I wrote for parsing these files, let&#39;s cover some of the raw details of the 
+format.</p>
+<p>Oh, one caveat: if you&#39;re a GCC user, their .MAP files are grossly different in structure. I tried 
+tearing through the GCC source to find the main entry point for where it does the barfing of the symbols 
+but their codebase is really obscure...so yeah, GCC users you&#39;re on your own. For the curious, I&#39;ve 
+included a sample .MAP that I created from a test GCC-compiled EXE (see x32_GCC.map).</p>
+
+
+<h2 id="FileFormat">.MAP File Format</h2>
+
+<p>At the highest level, a .MAP file will contain the following information (order is respective of file 
+output):</p>
+<ol>
+	<li>Header (module name, timestamp, base address, etc)</li>
+	<li>Module Sections (e.g., .rdata$debug)</li>
+	<li>Symbols (e.g., _DllMain@12 or ___ImageBase)</li>
+	<li>Entry Point</li>
+	<li>Static Symbols</li>
+	<li>Exports</li>
+</ol>
+
+
+<h2 id="Behind_the_code">Behind the code</h2>
+
+<p>Behind the code</p>
+
+
+<h2 id="Using_the_code">Using the code</h2>
+
+<p>A brief description of how to use the article or code. The class names, the methods and properties, any tricks or tips. </p>
+
+<p>Blocks of code should be set as style &quot;Formatted&quot; like this: </p>
+
+<pre>//
+// Any source code blocks look like this
+//
+var i = 0;
+...</pre>
+
+<p>Remember to set the Language of your code snippet using the Language dropdown. </p>
+
+<p>Use the &quot;var&quot; button to wrap Variable or class names in &amp;lt;code&amp;gt; tags like <code>this</code>. </p>
+
+
+<h2 id="Conclusion">Conclusion</h2>
+
+<p>Did you learn anything interesting/fun/annoying while writing the code? Did you do anything particularly clever or wild or zany? </p>
+
+
+<h2 id="References">References</h2>
+
+<ul>
+	<li>
+	<a href="http://www.codeproject.com/Articles/3472/Finding-crash-information-using-the-MAP-file">
+	Finding crash information using the MAP file</a></li>
+	<li>
+	<a href="http://msdn.microsoft.com/en-us/library/k7xkk3e2%28v=vs.90%29.aspx">
+	/MAP (Generate Mapfile) - VS2008</a> (VS2010 doesn't have any noticable differences)</li>
+	<li>
+</ul>
+
+
+<h2 id="History">History</h2>
+
+<ul>
+	<li>2012 Mar ? - Initial article creation</li>
+</ul>
+
+
+<!-------------------------------    That's it!   --------------------------->
+</body>
+</html>
