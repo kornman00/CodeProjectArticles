@@ -1,0 +1,175 @@
+﻿<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<!--------------------------------------------------------------------------->  
+<!--                           INTRODUCTION                                
+
+ The Code Project article submission template (HTML version)
+
+Using this template will help us post your article sooner. To use, just 
+follow the 3 easy steps below:
+ 
+     1. Fill in the article description details
+     2. Add links to your images and downloads
+     3. Include the main article text
+
+That's all there is to it! All formatting will be done by our submission
+scripts and style sheets. 
+
+-->  
+<!--------------------------------------------------------------------------->  
+<!--                        IGNORE THIS SECTION                            -->
+<html>
+<head>
+<title>The Code Project</title>
+<Style>
+BODY, P, TD { font-family: Verdana, Arial, Helvetica, sans-serif; font-size: 10pt }
+H2,H3,H4,H5 { color: #ff9900; font-weight: bold; }
+H2 { font-size: 13pt; }
+H3 { font-size: 12pt; }
+H4 { font-size: 10pt; color: black; }
+PRE { BACKGROUND-COLOR: #FBEDBB; FONT-FAMILY: "Courier New", Courier, mono; WHITE-SPACE: pre; }
+CODE { COLOR: #990000; FONT-FAMILY: "Courier New", Courier, mono; }
+</style>
+<link rel="stylesheet" type="text/css" href="http://www.codeproject.com/App_Themes/NetCommunity/CodeProject.css">
+</head>
+<body bgcolor="#FFFFFF" color=#000000>
+<!--------------------------------------------------------------------------->  
+
+
+<!-------------------------------     STEP 1      --------------------------->
+<!--  Fill in the details (CodeProject will reformat this section for you) -->
+
+<pre>
+Title:       Sugercoating .NET Flags (Enums)
+Author:      kornman00
+Email:       kornman00@gmail.com
+Language:    C# 3.0
+Platform:    .NET
+Technology:  .NET4, LINQ, expression, codegen
+Level:       Intermediate
+Description: How I implemented a faster Enum.HasFlag and other named flags-based operations
+Section      Algorithms &amp; Recipes
+SubSection   General
+License:     <a href="http://www.codeproject.com/info/licenses.aspx">CPOL</a>
+</pre>
+
+<!-------------------------------     STEP 2      --------------------------->
+<!--  Include download and sample image information.                       --> 
+
+<ul class=download>
+<li><a href="Article_demo.zip">Download demo project - XXX Kb </a></li>
+<li><a href="Article_src.zip">Download source - XXX Kb</a></li>
+</ul>
+
+<p><img src="Article.gif" alt="Sample Image - maximum width is 600 pixels" width=400 height=200></p>
+
+
+<!-------------------------------     STEP 3      --------------------------->
+
+<!--  Add the article text. Please use simple formatting (<h2>, <p> etc)   -->
+<h2>Contents</h2>
+
+<ol>
+	<li><a href="#Introduction">Introduction</a></li>
+	<li><a href="#Background">Background</a></li>
+	<li><a href="#Using_the_code">Using the code</a></li>
+	<li><a href="#Behind_the_code">Behind the code</a></li>
+	<li><a href="#Conclusion">Conclusion</a></li>
+	<li><a href="#References">References</a></li>
+	<li><a href="#History">History</a></li>
+</ol>
+
+
+<h2 id="Introduction">Introduction</h2>
+
+<p>What the article/code snippet does, why it's useful, the problem it solves etc. </p>
+
+
+<h2 id="Background">Background</h2>
+
+<p>For the .NET programmers out there who like to have both descriptive and fast 
+executing code (though with proper design, neither factor should actually 
+interfere with each other), you have probably come across E<a href="http://msdn.microsoft.com/en-us/library/system.enum.hasflag.aspx">num.HasFlag</a>...only 
+to find out it <a href="http://stackoverflow.com/a/7368674/444977">trades code 
+speed for code readability</a>. I was one of those programmers, and I asked 'why 
+can't we have both'? Having prior experience with
+<a href="http://www.codeproject.com/Articles/277067/Enum-Streaming-Code-Auto-Gen-Binary">
+Enums</a> and
+<a href="http://www.codeproject.com/Articles/256984/Generating-Private-Member-Accessors">
+LINQ Expressions</a>, I started pondering another Enum utility implemented via a 
+generic static class and LINQ Expressions.</p>
+<p>Using a <em>generic</em> static class, we only build type-specific 
+information once, using the static ctor. It's like a fancy singleton pattern, 
+except C#/.NET takes care of all the boring stuff, like creation, for us. We 
+just provide the initialization.</p>
+
+<h2 id="Behind_the_code">Behind the code</h2>
+
+<p>While .NET only offers Enum.HasFlag, I wanted to take the code offerings one 
+step further by including generic methods for tweaking (add/remove) flags as 
+well general testing. I figured that since I was dedicating an entire generic 
+class to generating the HasFlag code for a given Enum that I might as well make 
+use of some of the reflection work done (which is actually very minimal). For 
+example, the class uses the Enum's underlying type. By using the underlying type 
+(ie, int, byte, etc), the generated code doesn't needlessly perform conversions 
+to Int64 to handle any and all cases like Enum.HasFlag does.</p>
+<p>The class also offers two implementations for the core logic of 
+Add/Remove/Test flags.</p>
+<p>"Version 1" converts the Enum values to integer (via the Underlying Type) 
+values, then performs bit operations on the integers.</p>
+<p>"Version 2" on the other hand directly accesses the Enum's backing field. For 
+those not fluent in how an Enum is implemented in .NET, behind the scenes the 
+Enum type has a field called "value__" which is of the same integer type as the 
+Underlying Type (ie, int, byte, etc). Since these are the raw values as 
+integers, we can go ahead and perform the bit operations on these, skipping any 
+conversions all together.</p>
+<p>Both versions offer by-value and by-ref implementations of the 
+Add/Remove/Test methods. In my performance tests I found that, in Debug builds, 
+by-ref implementations execute slightly faster than the by-value variants. 
+However, in Release builds the by-value and by-ref execute as pretty much the 
+same speed.</p>
+
+
+<h2 id="Using_the_code">Using the code</h2>
+
+<p>A brief description of how to use the article or code. The class names, the methods and properties, any tricks or tips. </p>
+
+<p>Blocks of code should be set as style &quot;Formatted&quot; like this: </p>
+
+<pre>//
+// Any source code blocks look like this
+//
+var i = 0;
+...</pre>
+
+<p>Remember to set the Language of your code snippet using the Language dropdown. </p>
+
+<p>Use the &quot;var&quot; button to wrap Variable or class names in &amp;lt;code&amp;gt; tags like <code>this</code>. </p>
+
+
+<h2 id="Conclusion">Conclusion</h2>
+
+<p>Did you learn anything interesting/fun/annoying while writing the code? Did you do anything particularly clever or wild or zany? </p>
+
+
+<h2 id="References">References</h2>
+
+<ul>
+	<li>
+	<a href="http://www.codeproject.com/Articles/396851/Ending-the-Great-Debate-on-Enum-Flags">
+	CodeProject: Ending the Great Debate on Enum Flags</a></li>
+	<li>
+	<a href="http://stackoverflow.com/questions/7368652/what-is-it-that-makes-enum-hasflag-so-slow">
+	StackOverflow: What is it that makes Enum.HasFlag so slow?</a></li>
+	<li>
+</ul>
+
+
+<h2 id="History">History</h2>
+
+<p>Keep a running update of any changes or improvements you've made here. </p>
+
+<!-------------------------------    That's it!   --------------------------->
+</body>
+
+</html>
+
