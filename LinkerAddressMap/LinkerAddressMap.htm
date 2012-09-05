@@ -39,7 +39,7 @@ CODE { COLOR: #990000; FONT-FAMILY: "Courier New", Courier, mono; }
 <!--  Fill in the details (CodeProject will reformat this section for you) -->
 
 <pre>
-Title:       Enter Article Title Here
+Title:       Understanding &amp; Parsing Linker Address Maps
 Author:      kornman00
 Email:       kornman00@gmail.com
 Language:    C++, C#
@@ -95,19 +95,20 @@ present day VC++ .MAP files and a .NET class I wrote for parsing these files.</p
 <h2 id="Background">Background</h2>
 
 <p>Sometime in the previous decade I was drawn into working with .MAP files. A popular PC game&#39;s editing 
-kit had support for dumping an &#39;estimated&#39; stack trace, in the event of an exception, and it used parsed 
+kit had support for dumping an &#39;estimated&#39; stack trace in the event of an exception, and it used parsed 
 .MAP files to accomplish this. However, said editor didn&#39;t come with any source .MAP files (ignoring the fact 
 that it is an Microsoft game, .MAP files contain a wealth of information on an EXE, which malcious users 
 could use to their advantage). So I was left to create them myself with VC++ via the linker option: 
 <a href="http://msdn.microsoft.com/en-us/library/k7xkk3e2%28v=vs.90%29.aspx">/MAP (Generate Mapfile)</a>.</p>
 <p>Unsurprisingly, the format isn&#39;t actually that well documented (go ahead and try Googling for an 
-exhaustive breakdown, maybe I just have bad Google-foo). I&#39;ve reversed engineered link.exe for VS2008 and 
+exhaustive breakdown; maybe I just have bad Google-foo). I&#39;ve reversed engineered link.exe for VS2008 and 
 VS2010 to try and uncover as many details and their meanings as I can, but there are some things which I 
 have yet to encounter in practice or production when playing with .MAP generation. So before I get into 
 talking about the .NET class I wrote for parsing these files, let&#39;s cover some of the raw details of the 
 format.</p>
 <p>Oh, one caveat: if you&#39;re a GCC user, their .MAP files are grossly different in structure. I tried 
-tearing through the GCC source to find the main entry point for where it does the barfing of the symbols 
+tearing through the GCC source to find the main entry point for where it barfs 
+out the symbols 
 but their codebase is really obscure...so yeah, GCC users you&#39;re on your own. For the curious, I&#39;ve 
 included a sample .MAP that I created from a test GCC-compiled EXE (see x32_GCC.map).</p>
 
@@ -169,7 +170,7 @@ var i = 0;
 <h2 id="History">History</h2>
 
 <ul>
-	<li>2012 Mar ? - Initial article creation</li>
+	<li>2012 Sep ? - Initial article creation</li>
 </ul>
 
 

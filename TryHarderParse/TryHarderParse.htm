@@ -1,0 +1,197 @@
+﻿<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<!--------------------------------------------------------------------------->  
+<!--                           INTRODUCTION                                
+
+ The Code Project article submission template (HTML version)
+
+Using this template will help us post your article sooner. To use, just 
+follow the 3 easy steps below:
+ 
+     1. Fill in the article description details
+     2. Add links to your images and downloads
+     3. Include the main article text
+
+That's all there is to it! All formatting will be done by our submission
+scripts and style sheets. 
+
+-->  
+<!--------------------------------------------------------------------------->  
+<!--                        IGNORE THIS SECTION                            -->
+<html>
+<head>
+<title>The Code Project</title>
+<Style>
+BODY, P, TD { font-family: Verdana, Arial, Helvetica, sans-serif; font-size: 10pt }
+H2,H3,H4,H5 { color: #ff9900; font-weight: bold; }
+H2 { font-size: 13pt; }
+H3 { font-size: 12pt; }
+H4 { font-size: 10pt; color: black; }
+PRE { BACKGROUND-COLOR: #FBEDBB; FONT-FAMILY: "Courier New", Courier, mono; WHITE-SPACE: pre; }
+CODE { COLOR: #990000; FONT-FAMILY: "Courier New", Courier, mono; }
+</style>
+<link rel="stylesheet" type="text/css" href="http://www.codeproject.com/App_Themes/Std/CodeProject.css">
+</head>
+<body bgcolor="#FFFFFF" color=#000000>
+<!--------------------------------------------------------------------------->  
+
+
+<!-------------------------------     STEP 1      --------------------------->
+<!--  Fill in the details (CodeProject will reformat this section for you) -->
+
+<pre>
+Title:       Building a better number TryParse method
+Author:      kornman00
+Email:       kornman00@gmail.com
+Language:    C#, C++/cli
+Platform:    .NET
+Technology:  .NET
+Level:       Intermediate
+Description: Enter a brief description of your article
+Section      Algorithms &amp; Recipes
+SubSection   Parsers
+License:     <a href="http://www.codeproject.com/info/licenses.aspx">CPOL</a>
+</pre>
+
+<!-------------------------------     STEP 2      --------------------------->
+<!--  Include download and sample image information.                       --> 
+
+<ul class=download>
+<li><a href="Article_demo.zip">Download demo project - XXX Kb </a></li>
+<li><a href="Article_src.zip">Download source - XXX Kb</a></li>
+</ul>
+
+<p><img src="Article.gif" alt="Sample Image - maximum width is 600 pixels" width=400 height=200></p>
+
+
+<!-------------------------------     STEP 3      --------------------------->
+
+<!--  Add the article text. Please use simple formatting (<h2>, <p> etc)   -->
+<h2 id="Contents">Contents</h2>
+
+<ol>
+	<li><a href="#Introduction">Introduction</a></li>
+	<li><a href="#Background">Background</a></li>
+	<li><a href="#Behind_the_code">Behind the code</a></li>
+	<li><a href="#Using_the_code">Using the code</a></li>
+	<li><a href="#Conclusion">Conclusion</a></li>
+	<li><a href="#References">References</a></li>
+	<li><a href="#History">History</a></li>
+</ol>
+
+
+<h2 id="Introduction">Introduction</h2>
+
+<p>All the numercial types in .NET offer <code>TryParse</code> methods which 
+will return true when a string is succesfully parsed as a numeric value, or 
+false if there's a failure. Contrast to the <code>Convert</code> class which will throw an 
+exception on failure.</p>
+<p>Unlike its <code>Convert.To...()</code> sister methods, integral <code>TryParse</code> methods don't 
+support an optional radix value (eg, a radix of 16 means parse as a hexidecimal 
+value). Well, not entirely true, <code>TryParse</code> does have a style flag for treating 
+input as hexidecimal (see
+<a href="http://msdn.microsoft.com/en-us/library/system.globalization.numberstyles(v=vs.100).aspx">
+NumberStyles.AllowHexSpecifier</a>), however that's the only non-decimal radix 
+it supports. No binary and no octal.</p>
+<p>This article details the adventures had and lessons learned while trying to 
+strike a balance between the <code>Convert</code> class methods (which throw exceptions, and support 
+a radix parameter) and integral <code>TryParse</code> methods (which don't throw 
+exceptions, and don't have a versatile radix parameter), without sacrificing too 
+much in speed (using .NET as a baseline) or code complexity (eg, duplicated 
+code)</p>
+
+
+<h2 id="Background">Background</h2>
+
+<p>Before I started my TryParse adventures, I was reimplementing a series of 
+XML-related methods which used the <code>Convert.To</code> methods to parse XML data into 
+integers. During the reimplementation I wanted to switch to <code>TryParse</code> (the 
+reasons are specific to the code). My methods supported an enum which 
+represented radix values (eg, <code>NumeralBase.Hex</code> represented a radix of 16), so I 
+wasn't going to be able to support binary or octal bases using a stock-.NET 
+method like I did with the <code>Convert</code> class. I had to find or create a 
+custom implementation.</p>
+<p>After a few minutes
+<a href="http://news.cnet.com/Google-wants-people-to-stop-googling/2100-1030_3-6106479.html">
+using Google</a> I came across <a href="#References_BBC">an article</a> on Black Belt Coder which provided an 
+implementation of what I was looking for. Hooray! Right?</p>
+<p>Well Mr. Wood's article implementated TryParsing for <code>int</code>s, however his 
+TryParse methods don't conform to .NET's integral TryParse contracts (eg, by 
+default a 
+positive and negative sign is acceptable in the input string). On top of this, 
+his implementation wasn't the most efficent. Instead of operating on individual 
+characters, he used <code>Substring()</code> and <code>Trim()</code> calls, both of which are allocating 
+more memory than needed. Working on individual characters, we can avoid Trim() 
+calls by iterating until <code>Char.IsWhiteSpace</code> is false, and <code>IndexOf</code> accepts a <code>Char</code> 
+value, so we don't need to do <code>Substring(pos, 1)</code>.</p>
+<p>Then of course there is the issue of needing <code>uint</code>, <code>long</code>, and <code>ulong</code> overloads. 
+Of course it's trvial to implement these overloads based on his work, simply 
+copy/paste and change the integer type. However, now we have the same logic, and 
+most of the same code, repeated three more times. What can we do to implement 
+this with the least code duplication and still operate just as faster, or 
+faster, as .NET's TryParse?</p>
+
+
+<h2 id="Behind_the_code">Behind the code</h2>
+
+<p>First, lets outline our design and performance desires (some are flat out 
+requirements).</p>
+<ul>
+	<li>Design: Little to no code duplication</li>
+	<li>Design: Accept +/- characters for signed integers. TryParse contract, 
+	requirement.</li>
+	<li>Design: Accept leading and trailing whitespace. TryParse contract, 
+	requirement.</li>
+	<li>Design: Passively fail on null or non-integer input (ie, return false). 
+	TryParse contract, requirement.</li>
+	<li>Perf: Just as fast, or faster than .NET's TryParse methods</li>
+	<li>Perf: No additional memory allocations</li>
+</ul>
+<p>I came up with quite a few different implementations (total of 5 variants, 
+exclusive of Wood's) and put them all through some basic perf tests to help 
+model their 'code complexity over speed'. Some of the implementations had some 
+common traits that I t</p>
+
+
+<h2 id="Using_the_code">Using the code</h2>
+
+<p>A brief description of how to use the article or code. The class names, the methods and properties, any tricks or tips. </p>
+
+<p>Blocks of code should be set as style &quot;Formatted&quot; like this: </p>
+
+<pre>//
+// Any source code blocks look like this
+//
+var i = 0;
+...</pre>
+
+<p>Remember to set the Language of your code snippet using the Language dropdown. </p>
+
+<p>Use the &quot;var&quot; button to wrap Variable or class names in &amp;lt;code&amp;gt; tags like <code>this</code>. </p>
+
+
+<h2 id="Conclusion">Conclusion</h2>
+
+<p>Did you learn anything interesting/fun/annoying while writing the code? Did you do anything particularly clever or wild or zany? </p>
+
+
+<h2 id="References">References</h2>
+
+<ul>
+	<li id="References_BBC">
+	<a href="http://www.blackbeltcoder.com/Articles/strings/converting-between-integers-and-strings-using-any-base">
+	Converting Between Integers and Strings Using Any Base</a></li>
+</ul>
+
+
+<h2 id="History">History</h2>
+
+<ul>
+	<li>2012 Sep ? - Initial article creation</li>
+</ul>
+
+
+<!-------------------------------    That's it!   --------------------------->
+</body>
+
+</html>
+

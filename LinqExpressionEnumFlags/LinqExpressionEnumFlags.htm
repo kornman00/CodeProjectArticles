@@ -100,7 +100,7 @@ generic static class and LINQ Expressions.</p>
 <p>Using a <em>generic</em> static class, we only build type-specific 
 information once, using the static ctor. It's like a fancy singleton pattern, 
 except C#/.NET takes care of all the boring stuff, like creation, for us. We 
-just provide the initialization.</p>
+just provide the initialization logic.</p>
 
 <h2 id="Behind_the_code">Behind the code</h2>
 
@@ -121,11 +121,11 @@ those not fluent in how an Enum is implemented in .NET, behind the scenes the
 Enum type has a field called "value__" which is of the same integer type as the 
 Underlying Type (ie, int, byte, etc). Since these are the raw values as 
 integers, we can go ahead and perform the bit operations on these, skipping any 
-conversions all together.</p>
+conversions all together (at least during bit manipulation).</p>
 <p>Both versions offer by-value and by-ref implementations of the 
 Add/Remove/Test methods. In my performance tests I found that, in Debug builds, 
 by-ref implementations execute slightly faster than the by-value variants. 
-However, in Release builds the by-value and by-ref execute as pretty much the 
+However, in Release builds the by-value and by-ref execute at pretty much the 
 same speed.</p>
 
 
@@ -148,7 +148,12 @@ var i = 0;
 
 <h2 id="Conclusion">Conclusion</h2>
 
-<p>Did you learn anything interesting/fun/annoying while writing the code? Did you do anything particularly clever or wild or zany? </p>
+<p>A couple of things to note/remember about the trade offs. When my generic 
+EnumFlags class is instantiated with a type and queued for use in real code 
+(thanks to lazy initialization), all the methods are dynamically created, even 
+if you only use a single method. Once those methods are created they persist 
+until the code's termination. The implementation trades memory for faster code. 
+There's obviously the overhead of the one-time-initialization too.</p>
 
 
 <h2 id="References">References</h2>
